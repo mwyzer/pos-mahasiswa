@@ -1,0 +1,39 @@
+[2026-12-11T09:06:41+01:00] To: admin@example.com
+Subject: Reset Password - Login App
+
+Halo Administrator,
+
+Kami menerima permintaan untuk mengatur ulang password akun Anda.
+Buka tautan berikut untuk membuat password baru (berlaku 1 jam):
+
+http://127.0.0.1:8000/reset-password.php?token=0b3a67c17b0bef614da8dc6b6cfb256f9e23ce11be9f816a16a85249bb662da9
+
+Jika Anda tidak meminta ini, abaikan email ini. Password Anda tidak akan berubah.
+
+------------------------------------------------------------
+[2026-12-11T13:56:09+01:00] To: adaq@cans.com
+Subject: Reset Password - Login App
+
+Halo Adaq,
+
+Kami menerima permintaan untuk mengatur ulang password akun Anda.
+Buka tautan berikut untuk membuat password baru (berlaku 1 jam):
+
+http://localhost:8000/reset-password.php?token=a8bb1e54a9ed44e7e6635f3fe0f816d0f6707a55de05d9725ed7c011642cc7e1
+
+Jika Anda tidak meminta ini, abaikan email ini. Password Anda tidak akan berubah.
+
+------------------------------------------------------------
+[2026-12-12T09:00:22+01:00] To: siang@sample.com
+Subject: Reset Password - Login App
+
+Halo siang,
+
+Kami menerima permintaan untuk mengatur ulang password akun Anda.
+Buka tautan berikut untuk membuat password baru (berlaku 1 jam):
+
+http://localhost:5000/reset-password.php?token=03588049baef0dbbe2f15cdc21cbd2b6626aa4ad16f8ffd22f702e36f49c2af0
+
+Jika Anda tidak meminta ini, abaikan email ini. Password Anda tidak akan berubah.
+
+------------------------------------------------------------
