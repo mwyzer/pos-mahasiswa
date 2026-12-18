@@ -1,0 +1,20 @@
+{
+  "name": "POS App - Kasir & Stok",
+  "short_name": "POS App",
+  "description": "Aplikasi Point of Sale dengan dukungan mode kasir offline dan sinkronisasi transaksi.",
+  "start_url": "dashboard.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1e3a8a",
+  "background_color": "#f3f4f6",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

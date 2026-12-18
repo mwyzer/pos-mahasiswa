@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1e3a8a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <title>POS - Kasir Offline</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; background: #f3f4f6; color: #111827; }
+        nav { background: #1e3a8a; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        nav a { color: #e0e7ff; text-decoration: none; font-weight: 500; }
+        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .status-online { background: #dcfce7; color: #166534; }
+        .status-offline { background: #fef3c7; color: #92400e; }
+        main { max-width: 1080px; margin: 28px auto; padding: 0 16px; }
+        .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 4px 14px rgba(0,0,0,.06); margin-bottom: 20px; }
+        h1, h2 { margin-top: 0; }
+        label { display: block; font-weight: 600; margin: 10px 0 6px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 7px; font: inherit; background: #fff; }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .item-row { display: grid; grid-template-columns: 1fr 90px 140px 80px; gap: 10px; align-items: center; margin-bottom: 10px; }
+        .subtotal { font-weight: 600; text-align: right; }
+        .summary-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+        .summary-line { display: flex; justify-content: space-between; margin: 6px 0; }
+        .summary-total { font-size: 22px; font-weight: 700; color: #1e3a8a; }
+        .btn { font: inherit; border: 0; border-radius: 7px; padding: 10px 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn-primary { background: #2563eb; color: #fff; }
+        .btn-success { background: #16a34a; color: #fff; }
+        .btn-secondary { background: #e5e7eb; color: #111827; }
+        .btn-delete { background: #fee2e2; color: #b91c1c; }
+        .msg { padding: 10px 12px; border-radius: 7px; margin-bottom: 14px; display: none; }
+        .msg-ok { background: #dcfce7; color: #166534; }
+        .msg-err { background: #fee2e2; color: #b91c1c; }
+        .msg-warn { background: #fef3c7; color: #92400e; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+        th { background: #f9fafb; }
+        @media (max-width: 720px) {
+            .grid-2 { grid-template-columns: 1fr; }
+            .item-row { grid-template-columns: 1fr 90px; }
+        }
+    </style>
+</head>
+<body>
+<nav>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <a href="dashboard.php" style="color:#fff;font-weight:700;">POS App</a>
+        <a href="sales.php">Kasir Online</a>
+        <span id="connPill" class="status-pill status-offline">Memeriksa...</span>
+    </div>
+    <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-secondary" id="refreshCatalogBtn">Perbarui Katalog</button>
+        <button type="button" class="btn btn-success" id="syncBtn">Sinkronkan (<span id="pendingCount">0</span>)</button>
+    </div>
+</nav>
+<main>
+    <h1>Kasir Mode Offline</h1>
+    <p id="catalogMeta" style="color:#4b5563;margin-top:-8px;">Memuat katalog lokal...</p>
+
+    <div id="msgBox" class="msg"></div>
+
+    <section class="card">
+        <h2>Catat Transaksi Offline</h2>
+        <div id="emptyCatalog" class="msg msg-warn" style="display:none;">
+            Belum ada katalog produk tersimpan di browser. Buka salah satu halaman POS saat online untuk mengunduh katalog terlebih dahulu.
+        </div>
+        <form id="offlineSaleForm">
+            <div class="grid-2">
+                <div>
+                    <label for="customer_name">Nama Pelanggan (opsional)</label>
+                    <input id="customer_name" maxlength="120" placeholder="Umum">
+                </div>
+                <div>
+                    <label for="payment_method">Metode Pembayaran</label>
+                    <select id="payment_method">
+                        <option value="tunai">Tunai</option>
+                        <option value="qris">QRIS</option>
+                        <option value="transfer">Transfer Bank</option>
+                        <option value="kartu">Kartu Debit/Kredit</option>
+                    </select>
+                </div>
+            </div>
+
+            <label style="margin-top:16px;">Item Belanja</label>
+            <div id="itemsContainer"></div>
+            <button type="button" class="btn btn-secondary" id="addRowBtn">+ Tambah Item</button>
+
+            <div class="grid-2" style="margin-top:16px;">
+                <div id="paidWrapper">
+                    <label for="paid_amount">Uang Dibayar (Rp)</label>
+                    <input id="paid_amount" type="number" min="0" step="100" value="0">
+                </div>
+                <div>
+                    <label for="notes">Catatan (opsional)</label>
+                    <input id="notes" maxlength="255" placeholder="Catatan transaksi">
+                </div>
+            </div>
+
+            <div class="summary-box">
+                <div class="summary-line summary-total">
+                    <span>Total</span>
+                    <span id="totalDisplay">Rp 0</span>
+                </div>
+                <div class="summary-line" id="changeLine">
+                    <span>Kembalian</span>
+                    <span id="changeDisplay">Rp 0</span>
+                </div>
+            </div>
+
+            <div style="margin-top:16px;">
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;font-weight:700;">Simpan ke Antrean Offline</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Antrean Transaksi Belum Disinkronkan</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Waktu</th>
+                        <th>Pelanggan</th>
+                        <th>Metode</th>
+                        <th>Total</th>
+                        <th>Item</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="pendingBody">
+                    <tr><td colspan="7">Tidak ada transaksi offline tertunda.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script src="pwa.js"></script>
+<script>
+PosOffline.registerServiceWorker();
+
+const connPill = document.getElementById('connPill');
+const pendingCount = document.getElementById('pendingCount');
+const catalogMeta = document.getElementById('catalogMeta');
+const emptyCatalog = document.getElementById('emptyCatalog');
+const itemsContainer = document.getElementById('itemsContainer');
+const addRowBtn = document.getElementById('addRowBtn');
+const offlineSaleForm = document.getElementById('offlineSaleForm');
+const paymentMethod = document.getElementById('payment_method');
+const paidWrapper = document.getElementById('paidWrapper');
+const paidInput = document.getElementById('paid_amount');
+const totalDisplay = document.getElementById('totalDisplay');
+const changeLine = document.getElementById('changeLine');
+const changeDisplay = document.getElementById('changeDisplay');
+const pendingBody = document.getElementById('pendingBody');
+const msgBox = document.getElementById('msgBox');
+const syncBtn = document.getElementById('syncBtn');
+const refreshCatalogBtn = document.getElementById('refreshCatalogBtn');
+
+let products = [];
+
+function formatRp(num) {
+    return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+}
+
+function showMsg(text, type = 'ok') {
+    msgBox.className = 'msg msg-' + type;
+    msgBox.textContent = text;
+    msgBox.style.display = 'block';
+}
+
+function updateConnBadge() {
+    if (navigator.onLine) {
+        connPill.textContent = 'Online';
+        connPill.className = 'status-pill status-online';
+    } else {
+        connPill.textContent = 'Offline';
+        connPill.className = 'status-pill status-offline';
+    }
+}
+
+function buildProductOptions() {
+    let html = '<option value="">-- Pilih Produk --</option>';
+    for (const p of products) {
+        const disabled = p.stock <= 0 ? 'disabled' : '';
+        const safeSku = p.sku.replace(/[&<>"']/g, '');
+        const safeName = p.name.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        html += `<option value="${p.id}" data-price="${p.price}" data-stock="${p.stock}" ${disabled}>${safeSku} - ${safeName} (${formatRp(p.price)} | Stok: ${p.stock})</option>`;
+    }
+    return html;
+}
+
+function addItemRow() {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `
+        <select class="product-select" required>${buildProductOptions()}</select>
+        <input type="number" class="qty-input" min="1" step="1" value="1" required>
+        <div class="subtotal row-subtotal">Rp 0</div>
+        <button type="button" class="btn btn-delete remove-row">Hapus</button>
+    `;
+    itemsContainer.appendChild(row);
+    recalc();
+}
+
+function recalc() {
+    let total = 0;
+    itemsContainer.querySelectorAll('.item-row').forEach(row => {
+        const select = row.querySelector('.product-select');
+        const qtyInput = row.querySelector('.qty-input');
+        const opt = select.options[select.selectedIndex];
+        const price = opt && opt.dataset.price ? parseFloat(opt.dataset.price) : 0;
+        const qty = Math.max(0, parseInt(qtyInput.value || '0', 10));
+        const sub = price * qty;
+        row.querySelector('.row-subtotal').textContent = formatRp(sub);
+        total += sub;
+    });
+
+    totalDisplay.textContent = formatRp(total);
+    if (paymentMethod.value === 'tunai') {
+        paidWrapper.style.display = '';
+        changeLine.style.display = '';
+        const paid = parseFloat(paidInput.value || '0');
+        const change = paid - total;
+        changeDisplay.textContent = change >= 0 ? formatRp(change) : 'Kurang ' + formatRp(Math.abs(change));
+    } else {
+        paidWrapper.style.display = 'none';
+        changeLine.style.display = 'none';
+    }
+}
+
+async function loadState() {
+    products = await PosOffline.getProducts();
+    const lastSync = await PosOffline.getMeta('last_catalog_sync');
+    catalogMeta.textContent = lastSync
+        ? `Katalog lokal: ${products.length} produk (terakhir diperbarui: ${new Date(lastSync).toLocaleString('id-ID')})`
+        : 'Katalog lokal belum tersedia.';
+    emptyCatalog.style.display = products.length ? 'none' : 'block';
+
+    itemsContainer.innerHTML = '';
+    addItemRow();
+
+    const pending = await PosOffline.getPendingSales();
+    pendingCount.textContent = pending.length;
+    if (!pending.length) {
+        pendingBody.innerHTML = '<tr><td colspan="7">Tidak ada transaksi offline tertunda.</td></tr>';
+        return;
+    }
+
+    pendingBody.innerHTML = '';
+    for (const s of pending) {
+        const tr = document.createElement('tr');
+        const itemsText = s.items.map(i => `${i.name} (${i.qty}x)`).join(', ');
+        tr.innerHTML = `
+            <td><small>${s.client_tx_id}</small></td>
+            <td>${new Date(s.created_at).toLocaleString('id-ID')}</td>
+            <td>${(s.customer_name || 'Umum').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}</td>
+            <td>${s.payment_method.toUpperCase()}</td>
+            <td>${formatRp(s.total_amount)}</td>
+            <td>${itemsText.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}</td>
+            <td><button type="button" class="btn btn-delete" data-del="${s.client_tx_id}">Hapus</button></td>
+        `;
+        pendingBody.appendChild(tr);
+    }
+}
+
+addRowBtn.addEventListener('click', addItemRow);
+itemsContainer.addEventListener('click', e => {
+    if (e.target.classList.contains('remove-row') && itemsContainer.querySelectorAll('.item-row').length > 1) {
+        e.target.closest('.item-row').remove();
+        recalc();
+    }
+});
+itemsContainer.addEventListener('change', recalc);
+itemsContainer.addEventListener('input', recalc);
+paymentMethod.addEventListener('change', recalc);
+paidInput.addEventListener('input', recalc);
+
+pendingBody.addEventListener('click', async e => {
+    const id = e.target.dataset.del;
+    if (!id) return;
+    await PosOffline.removePendingSale(id);
+    showMsg('Transaksi offline dihapus dari antrean.', 'warn');
+    loadState();
+});
+
+offlineSaleForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!products.length) {
+        showMsg('Katalog kosong. Perbarui katalog saat online terlebih dahulu.', 'err');
+        return;
+    }
+
+    const cartMap = new Map();
+    let total = 0;
+
+    for (const row of itemsContainer.querySelectorAll('.item-row')) {
+        const select = row.querySelector('.product-select');
+        const qtyInput = row.querySelector('.qty-input');
+        const pid = parseInt(select.value || '0', 10);
+        const qty = parseInt(qtyInput.value || '0', 10);
+        if (!pid || qty <= 0) {
+            showMsg('Pastikan semua baris memiliki produk dan jumlah minimal 1.', 'err');
+            return;
+        }
+        const prod = products.find(p => p.id === pid);
+        if (!prod) continue;
+        const prev = cartMap.get(pid) || { product_id: pid, name: prod.name, price: prod.price, qty: 0 };
+        prev.qty += qty;
+        if (prev.qty > prod.stock) {
+            showMsg(`Stok lokal "${prod.name}" tidak cukup (tersedia: ${prod.stock}).`, 'err');
+            return;
+        }
+        cartMap.set(pid, prev);
+    }
+
+    const items = Array.from(cartMap.values());
+    total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+    const method = paymentMethod.value;
+    let paid = total;
+    if (method === 'tunai') {
+        paid = parseFloat(paidInput.value || '0');
+        if (paid < total) {
+            showMsg('Uang dibayar kurang dari total transaksi.', 'err');
+            return;
+        }
+    }
+
+    const sale = {
+        client_tx_id: PosOffline.generateTxId(),
+        created_at: new Date().toISOString(),
+        customer_name: document.getElementById('customer_name').value.trim(),
+        payment_method: method,
+        paid_amount: paid,
+        total_amount: total,
+        notes: document.getElementById('notes').value.trim(),
+        items,
+    };
+
+    await PosOffline.addPendingSale(sale);
+    offlineSaleForm.reset();
+    showMsg(`Transaksi ${sale.client_tx_id} tersimpan di antrean offline.`, 'ok');
+    await loadState();
+});
+
+refreshCatalogBtn.addEventListener('click', async () => {
+    try {
+        await PosOffline.refreshCatalog();
+        showMsg('Katalog lokal berhasil diperbarui dari server.', 'ok');
+        await loadState();
+    } catch (err) {
+        showMsg(err.message, 'err');
+    }
+});
+
+async function runSync() {
+    try {
+        const res = await PosOffline.syncPendingSales();
+        if (res.message) {
+            showMsg(res.message, 'warn');
+        } else if (res.failed > 0) {
+            const firstErr = (res.results.find(r => r.status === 'error') || {}).message || 'Ada transaksi gagal.';
+            showMsg(`Sinkron: ${res.synced} berhasil, ${res.duplicate} duplikat, ${res.failed} gagal (${firstErr}).`, 'warn');
+        } else {
+            showMsg(`Sinkronisasi selesai: ${res.synced} transaksi berhasil dikirim.`, 'ok');
+        }
+        await loadState();
+    } catch (err) {
+        showMsg(err.message, 'err');
+    }
+}
+
+syncBtn.addEventListener('click', runSync);
+window.addEventListener('online', () => {
+    updateConnBadge();
+    runSync();
+});
+window.addEventListener('offline', updateConnBadge);
+
+updateConnBadge();
+loadState();
+</script>
+</body>
+</html>

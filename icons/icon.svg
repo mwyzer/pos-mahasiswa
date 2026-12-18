@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1e3a8a"/>
+  <rect x="96" y="128" width="320" height="256" rx="28" fill="#ffffff"/>
+  <rect x="132" y="168" width="248" height="72" rx="12" fill="#dbeafe"/>
+  <rect x="132" y="272" width="70" height="36" rx="8" fill="#2563eb"/>
+  <rect x="221" y="272" width="70" height="36" rx="8" fill="#2563eb"/>
+  <rect x="310" y="272" width="70" height="36" rx="8" fill="#16a34a"/>
+  <rect x="132" y="324" width="159" height="28" rx="8" fill="#93c5fd"/>
+  <rect x="310" y="324" width="70" height="28" rx="8" fill="#16a34a"/>
+  <text x="256" y="218" text-anchor="middle" font-family="system-ui, sans-serif" font-size="40" font-weight="700" fill="#1e3a8a">POS</text>
+</svg>
